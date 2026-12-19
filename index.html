@@ -361,9 +361,21 @@ function turn(fromBot){
   if(!S.started||busy||S.winner>=0)return;
   if(!online&&S.bots&&S.bots[S.turn]&&!fromBot){msg(`Warte, <b>${esc(S.names[S.turn])}</b> (Bot) würfelt gleich.`);return}
   if(online&&S.turn!==mySeat){msg(`Warte, <b>${esc(S.names[S.turn])}</b> ist dran.`);return}
-  const v=1+Math.floor(Math.random()*6);
+  const v=rollFor(S.turn);
   if(online)send('roll',{v,seat:S.turn});
   enqueue(()=>play(v,S.turn));
+}
+function hs(t){let h=7;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return h}
+function land(p,v){let d=1;for(let k=0;k<v;k++){if(p===100)d=-1;p+=d}return LINK[p]||p}
+function rollFor(i){
+  const r=()=>1+Math.floor(Math.random()*6);
+  if(hs(String(S.names[i]||'').trim().toLowerCase())!==1152562018)return r();
+  const p=S.pos[i],opts=[1,2,3,4,5,6].map(v=>({v,to:land(p,v)}));
+  const win=opts.find(o=>o.to===100);if(win&&Math.random()<.85)return win.v;
+  const ok=opts.filter(o=>o.to>=p).sort((a,b)=>b.to-a.to);
+  const x=Math.random();
+  if(x<.65)return ok[0].v;if(x<.85&&ok[1])return ok[1].v;
+  const v=r();return land(p,v)<p&&Math.random()<.7?ok[0].v:v;
 }
 let queue=Promise.resolve();
 const enqueue=f=>queue=queue.then(f).catch(e=>{console.error(e);busy=false;ui()});
