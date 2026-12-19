@@ -417,7 +417,7 @@ $('newg').addEventListener('click',()=>{if(online)leaveRoom();openStart()});
 const SB_URL='https://cshxrnikookvnexunsgr.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzaHhybmlrb29rdm5leHVuc2dyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NzMzMDYsImV4cCI6MjExMzI0OTMwNn0.nQ4-zQ-2Mpo2rFiOy9sEMjvqmNPC7LYphmuWbQy_km4';
 let sb=null,ch=null,room='',isHost=false,online=false,mySeat=-1,lobby=[],joinTimer=0;
 const store={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
-const me={id:store.get('ar_id')||(Math.random().toString(36).slice(2)+Date.now().toString(36)),name:''};store.set('ar_id',me.id);
+const me={id:store.get('ar_id')||(Math.random().toString(36).slice(2)+Date.now().toString(36)),name:'',t:Date.now()};store.set('ar_id',me.id);
 try{$('oname').value=localStorage.getItem('ar_name')||''}catch(e){}
 if(!sb&&window.supabase)sb=supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});
 function showPanel(p){$('pLocal').hidden=p!=='local';$('pOnline').hidden=p!=='online';$('pLobby').hidden=p!=='lobby';
@@ -433,26 +433,44 @@ $('ocode').addEventListener('keydown',e=>{if(e.key==='Enter')$('oJoin').click()}
 function joinRoom(code,host){
   if(!window.supabase){$('oErr').textContent='Online-Modus konnte nicht geladen werden. Prüfe deine Internetverbindung.';return}
   if(!sb)sb=supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});
-  leaveRoom();room=code;isHost=host;$('oErr').textContent='';
-  $('lCode').textContent=code;$('lMsg').textContent='Verbinde …';showPanel('lobby');renderLobby();
-  ch=sb.channel('alpenrace-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
-  ch.on('presence',{event:'sync'},onPresence)
+  leaveRoom();room=code;isHost=host;seen={};$('oErr').textContent='';
+  $('lCode').textContent=code;showPanel('lobby');renderLobby();connect();
+  clearTimeout(joinTimer);
+  if(!host)joinTimer=setTimeout(()=>{if(!lobby.some(p=>p.host))$('lMsg').textContent='Kein Raum gefunden. Stimmt der Code? Der Host muss die Seite offen haben (Bildschirm nicht gesperrt).'},20000);
+}
+let seen={},pingT=0,retryT=0,tries=0,wantRoom=false;
+function connect(){
+  wantRoom=true;clearTimeout(retryT);if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
+  $('lMsg').textContent=tries?`Verbindung wird erneut aufgebaut … (Versuch ${tries+1})`:'Verbinde mit dem Server …';
+  const c=sb.channel('alpenrace-'+room,{config:{broadcast:{self:false},presence:{key:me.id}}});ch=c;
+  c.on('presence',{event:'sync'},onPresence)
+    .on('broadcast',{event:'ping'},({payload})=>{if(payload&&payload.id){seen[payload.id]={...payload,last:Date.now()};onPresence()}})
     .on('broadcast',{event:'start'},({payload})=>startOnline(payload))
     .on('broadcast',{event:'roll'},({payload})=>enqueue(()=>play(payload.v,payload.seat)))
     .on('broadcast',{event:'state'},({payload})=>applyState(payload))
-    .on('broadcast',{event:'hello'},()=>{if(isHost&&online&&S.started)send('state',S)})
+    .on('broadcast',{event:'hello'},()=>{ping();if(isHost&&online&&S.started)send('state',S)})
     .on('broadcast',{event:'hostleft'},()=>{if(!isHost){msg('Der Host hat den Raum verlassen.');$('lMsg').textContent='Der Host hat den Raum verlassen.'}})
     .subscribe(async st=>{
-      if(st==='SUBSCRIBED'){await ch.track({name:me.name,host,t:Date.now()});$('lMsg').textContent=host?'Warte auf Mitspieler …':'Verbunden. Warte auf den Host …';if(!host)send('hello',{});
-        if(!host){clearTimeout(joinTimer);joinTimer=setTimeout(()=>{if(!lobby.some(p=>p.host))$('lMsg').textContent='Kein Raum mit diesem Code gefunden. Stimmt der Code?'},4000)}}
-      else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')$('lMsg').textContent='Verbindung fehlgeschlagen – versuch es nochmal.';
+      if(c!==ch)return;
+      if(st==='SUBSCRIBED'){tries=0;try{await c.track({name:me.name,host:isHost,t:me.t})}catch(e){}
+        $('lMsg').textContent=isHost?'Verbunden ✓ – warte auf Mitspieler …':'Verbunden ✓ – suche den Raum …';
+        send('hello',{});ping();clearInterval(pingT);pingT=setInterval(ping,3000)}
+      else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){
+        if(!wantRoom)return;tries++;
+        $('lMsg').textContent=tries>3?'Keine Verbindung zum Server. Prüfe WLAN/Internet – ich versuche es weiter …':'Verbindung unterbrochen – verbinde neu …';
+        retryT=setTimeout(connect,Math.min(8000,1500*tries));
+        if(online)msg('Verbindung unterbrochen – verbinde neu …');
+      }
     });
 }
-function leaveRoom(){if(ch){if(isHost)send('hostleft',{});sb.removeChannel(ch)}ch=null;online=false;isHost=false;mySeat=-1;lobby=[]}
+function ping(){if(ch&&room)send('ping',{id:me.id,name:me.name,host:isHost,t:me.t})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wantRoom&&room&&(!ch||ch.state!=='joined')){tries=0;connect()}});
+function leaveRoom(){wantRoom=false;clearInterval(pingT);clearTimeout(retryT);clearTimeout(joinTimer);if(ch){if(isHost)send('hostleft',{});try{sb.removeChannel(ch)}catch(e){}}ch=null;online=false;isHost=false;mySeat=-1;lobby=[];seen={}}
 $('lLeave').addEventListener('click',()=>{leaveRoom();showPanel('online')});
 $('lCopy').addEventListener('click',async()=>{const link=location.href.split('#')[0]+'#raum-'+room;try{await navigator.clipboard.writeText(link);$('lMsg').textContent='Link kopiert! Schick ihn deinem Freund.'}catch(e){$('lMsg').textContent='Link: '+link}});
 function onPresence(){
-  const st=ch.presenceState();lobby=Object.entries(st).map(([id,a])=>({id,...a[0]})).sort((a,b)=>(b.host-a.host)||(a.t-b.t));
+  if(!ch)return;const st=ch.presenceState(),m={},now=Date.now();Object.entries(seen).forEach(([id,p])=>{if(now-p.last<10000)m[id]=p});Object.entries(st).forEach(([id,a])=>{m[id]={id,...a[0]}});m[me.id]={id:me.id,name:me.name,host:isHost,t:me.t};
+  lobby=Object.values(m).sort((a,b)=>(b.host-a.host)||(a.t-b.t));if(!isHost&&lobby.some(p=>p.host)&&/suche/.test($('lMsg').textContent))$('lMsg').textContent='Raum gefunden ✓ – warte, bis der Host startet.';
   renderLobby();
   if(isHost&&online&&S.started){let ch2=false;S.ids.forEach((id,j)=>{const g=!lobby.some(p=>p.id===id);if(!!S.gone[j]!==g){S.gone[j]=g;ch2=true}});if(ch2){send('state',S);ui();checkGone()}}
 }
