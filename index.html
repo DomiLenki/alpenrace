@@ -68,11 +68,46 @@ label.ex input{width:22px;height:22px}
 #lList i{width:24px;height:24px;border-radius:50%;border:2.5px solid var(--ink);flex:none}
 .lmsg{min-height:1.3em;margin:8px 0;color:#444}
 #room{font-size:16px;color:#555;margin-bottom:4px;display:none}
+#acct{position:fixed;right:12px;top:10px;z-index:4;display:grid;grid-template-columns:auto auto;gap:2px 10px;align-items:center;background:var(--paper);border:2.5px solid var(--ink);border-radius:14px 10px 16px 12px;padding:6px 12px;box-shadow:3px 3px 0 rgba(0,0,0,.25);min-height:44px;font-size:18px}
+#acct .lv{color:var(--grn);font-weight:700}
+#acct .bar,.big{grid-column:1/3;height:8px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:#fff}
+#acct .bar b,.big b{display:block;height:100%;width:0;background:var(--org);transition:width .6s}
+.big{height:16px;margin-top:10px}
+.x{float:right;border:0;background:none;font-size:24px;min-width:44px;min-height:44px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}.stats b{display:block;font-size:28px;color:var(--grn)}
+#board{margin:4px 0 0;padding-left:28px;max-height:200px;overflow:auto}#board li{padding:2px 0}#board .me{color:var(--org);font-weight:700}
+.xpgain{font:34px "Gochi Hand",cursive;color:var(--grn);margin:4px 0}
+.pl .bt{min-width:84px;min-height:44px;border:2px solid var(--ink);border-radius:10px;background:#fff;font-size:16px}
+.pl .bt.bot{background:#e8e1ff}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:6}
-@media(max-width:600px){#top h1{font-size:32px}#top p{font-size:16px}#hud{padding:10px 12px}#msg{min-height:40px;font-size:17px}}
+@media(max-width:600px){#acct{font-size:15px;padding:4px 8px}#top h1{font-size:32px}#top p{font-size:16px}#hud{padding:10px 12px}#msg{min-height:40px;font-size:17px}}
 </style>
 <canvas id="c"></canvas>
 <div id="top"><h1>ALPENRACE</h1><p>Edelweiß</p></div>
+<button id="acct" aria-label="Konto und XP"><span id="aName">Anmelden</span><span class="lv" id="aLv">Lvl 1</span><span class="bar"><b id="aBar"></b></span></button>
+<div class="modal" id="authM"><div class="card">
+  <button class="x" id="aClose" aria-label="Schließen">✕</button>
+  <div id="aOut">
+    <h2 style="font-size:40px">Konto</h2><h3>Freiwillig – sammle XP und steig im Level auf</h3>
+    <div class="tabs"><button id="aTIn" class="sel">Anmelden</button><button id="aTUp">Registrieren</button></div>
+    <form id="aForm">
+      <div id="aUserW" hidden><label class="lb" for="aUser">Spielername</label><input class="tx" id="aUser" maxlength="16" autocomplete="nickname"></div>
+      <label class="lb" for="aMail">E-Mail</label><input class="tx" id="aMail" type="email" autocomplete="email" required>
+      <label class="lb" for="aPw">Passwort</label><input class="tx" id="aPw" type="password" minlength="6" autocomplete="current-password" required>
+      <button class="go" id="aSubmit" type="submit">Anmelden</button>
+    </form>
+    <p class="err" id="aErr"></p>
+    <p class="rules">Ohne Konto kannst du ganz normal spielen – deine XP werden dann nur auf diesem Gerät gespeichert.</p>
+  </div>
+  <div id="aIn" hidden>
+    <h2 style="font-size:40px" id="pName">–</h2><h3 id="pTitle">–</h3>
+    <div class="stats"><div><b id="pLv">1</b>Level</div><div><b id="pXp">0</b>XP</div><div><b id="pWins">0</b>Siege</div><div><b id="pGames">0</b>Spiele</div></div>
+    <div class="big"><b id="pBar"></b></div><p class="lmsg" id="pNext"></p>
+    <button class="btn wide" id="aOutBtn">Abmelden</button>
+  </div>
+  <h3 style="margin-top:14px;color:var(--ink)">🏆 Bestenliste</h3>
+  <ol id="board"><li>Lädt …</li></ol>
+</div></div>
 <div id="load">Spielbrett wird gezeichnet …</div>
 
 <div id="hud">
@@ -91,8 +126,8 @@ label.ex input{width:22px;height:22px}
   <div>Wie viele Spieler?</div>
   <div class="cnt" id="cnt"><button data-n="2">2</button><button data-n="3">3</button><button data-n="4" class="sel">4</button></div>
   <div id="pls"></div>
-  <label class="ex"><input type="checkbox" id="exact"> Genau auf 100 landen (sonst zurücklaufen)</label>
   <button class="go" id="go">Los geht's!</button>
+  <button class="btn wide" id="quick">⚡ Schnellstart: du gegen 3 Bots</button>
   </div>
   <div id="pOnline" hidden>
     <label class="lb" for="oname">Dein Name</label>
@@ -107,16 +142,15 @@ label.ex input{width:22px;height:22px}
     <div class="code" id="lCode">----</div>
     <button class="btn wide" id="lCopy">Einladungslink kopieren</button>
     <div id="lList"></div>
-    <label class="ex" id="lExW"><input type="checkbox" id="lExact"> Genau auf 100 landen</label>
     <button class="go" id="lStart">Spiel starten</button>
     <p class="lmsg" id="lMsg"></p>
     <button class="btn wide" id="lLeave">Raum verlassen</button>
   </div>
-  <p class="rules">Würfle 1–6 und lauf so viele Felder weiter. Landest du unten an einer Leiter, kletterst du hoch – landest du oben, geht's runter. Wer zuerst die Hütte bei Feld 100 erreicht, gewinnt.</p>
+  <p class="rules">Würfle 1–6 und lauf so viele Felder weiter. Landest du unten an einer Leiter, kletterst du hoch – landest du oben, geht's runter. Wer zuerst <b>genau</b> auf Feld 100 landet, gewinnt – wer zu viel würfelt, läuft zurück.</p>
 </div></div>
 
 <div class="modal" id="winM"><div class="card" style="text-align:center">
-  <h2 id="winT">Gewonnen!</h2><h3 id="winS">Gipfel erreicht</h3>
+  <h2 id="winT">Gewonnen!</h2><h3 id="winS">Gipfel erreicht</h3><div class="xpgain" id="winXp"></div>
   <button class="go" id="again">Nochmal spielen</button>
 </div></div>
 <canvas id="fx"></canvas>
@@ -303,7 +337,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let AC;const tone=(f,d=.12,type='triangle',v=.15)=>{try{AC=AC||new AudioContext();const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(v,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}};
 
 /* ---------- Spielzustand ---------- */
-let S={started:false,n:4,names:DEFN.slice(),pos:[0,0,0,0],turn:0,exact:false,winner:-1};
+let S={started:false,n:4,names:DEFN.slice(),pos:[0,0,0,0],turn:0,winner:-1,bots:[false,true,true,true]};
 let busy=false,follow=true,focus=null;
 const $=id=>document.getElementById(id);
 const spot=(i,p)=>p===0?W(...START[i],fieldY):W(...F[p],fieldY);
@@ -323,8 +357,9 @@ async function rollDice(v){
     const b=Math.abs(Math.sin(k*Math.PI*2.6))*(1-k)*1.5;dice.position.set(home.x+sx*Math.sin(k*Math.PI),.35+b,home.z+sz*Math.sin(k*Math.PI))});
   dice.quaternion.copy(target);await tween(250,k=>{dice.position.x+=(home.x-dice.position.x)*k;dice.position.z+=(home.z-dice.position.z)*k});
 }
-function turn(){
+function turn(fromBot){
   if(!S.started||busy||S.winner>=0)return;
+  if(!online&&S.bots&&S.bots[S.turn]&&!fromBot){msg(`Warte, <b>${esc(S.names[S.turn])}</b> (Bot) würfelt gleich.`);return}
   if(online&&S.turn!==mySeat){msg(`Warte, <b>${esc(S.names[S.turn])}</b> ist dran.`);return}
   const v=1+Math.floor(Math.random()*6);
   if(online)send('roll',{v,seat:S.turn});
@@ -338,35 +373,43 @@ async function play(v,seat){
   const i=S.turn;const nm=S.names[i];
   await rollDice(v);msg(`<b>${esc(nm)}</b> würfelt eine <b>${v}</b>.`);focus=pawns[i].position;
   let p=S.pos[i],dir=1,bounced=false;
-  for(let k=0;k<v;k++){if(p===100){if(!S.exact)break;dir=-1;bounced=true}p+=dir;S.pos[i]=p;await hop(i,p)}
+  for(let k=0;k<v;k++){if(p===100){dir=-1;bounced=true}p+=dir;S.pos[i]=p;await hop(i,p)}
   if(bounced)msg(`<b>${esc(nm)}</b> würfelt ${v} – zu weit! Zurück auf Feld ${p}.`);
   if(LINK[p]){const to=LINK[p],up=to>p;await wait(150);msg(up?`🪜 Leiter hoch! <b>${esc(nm)}</b> klettert von ${p} auf <b>${to}</b>.`:`😱 Leiter runter! <b>${esc(nm)}</b> rutscht von ${p} auf <b>${to}</b>.`);await climb(i,p,to);p=to;S.pos[i]=p}
   await layout();
   if(p===100){S.winner=i;win(i);busy=false;ui();if(online&&isHost)send('state',S);return}
-  nextTurn();busy=false;ui();focus=pawns[S.turn].position;
+  nextTurn();busy=false;ui();focus=pawns[S.turn].position;botGo();
   if(online&&isHost){send('state',S);checkGone()}
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(h){$('msg').innerHTML=h}
 function ui(){
-  const i=S.turn,mine=!online||i===mySeat;$('whoDot').style.background=COLS[i];
+  const i=S.turn,isBot=!online&&S.bots&&S.bots[i],mine=(!online||i===mySeat)&&!isBot;$('whoDot').style.background=COLS[i];
   $('whoName').textContent=S.winner>=0?`${S.names[S.winner]} hat gewonnen!`:online&&mine?`Du bist dran, ${S.names[i]}!`:`${S.names[i]} ist dran`;
   $('roll').disabled=busy||S.winner>=0||!mine;
-  $('roll').textContent=mine||S.winner>=0?'🎲 Würfeln':`Warte auf ${S.names[i]} …`;
+  $('roll').textContent=mine||S.winner>=0?'🎲 Würfeln':isBot?`🤖 ${S.names[i]} würfelt …`:`Warte auf ${S.names[i]} …`;
   $('room').style.display=online?'block':'none';
   if(online)$('room').textContent=`Online · Raum ${room}`+(mySeat>=0?` · Du spielst ${DEFN[mySeat]}`:' · Zuschauer');
-  $('plist').innerHTML=S.names.slice(0,S.n).map((n,j)=>`<span class="${j===i?'on':''}"><b style="background:${COLS[j]}"></b>${esc(n)}: ${S.pos[j]||'Start'}${S.gone&&S.gone[j]?' (offline)':''}</span>`).join('');
+  $('plist').innerHTML=S.names.slice(0,S.n).map((n,j)=>`<span class="${j===i?'on':''}"><b style="background:${COLS[j]}"></b>${S.bots&&S.bots[j]&&!online?'🤖 ':''}${esc(n)}: ${S.pos[j]||'Start'}${S.gone&&S.gone[j]?' (offline)':''}</span>`).join('');
 }
-function win(i){tone(523,.2);setTimeout(()=>tone(659,.2),180);setTimeout(()=>tone(784,.2),360);setTimeout(()=>tone(1046,.5),540);
-  $('winT').textContent=`${S.names[i]} gewinnt!`;$('winS').textContent='Gipfel erreicht – Edelweiß gepflückt 🌼';setTimeout(()=>$('winM').style.display='grid',700);confetti()}
+let winDone=false;
+function win(i){if(winDone)return;winDone=true;tone(523,.2);setTimeout(()=>tone(659,.2),180);setTimeout(()=>tone(784,.2),360);setTimeout(()=>tone(1046,.5),540);
+  $('winT').textContent=`${S.names[i]} gewinnt!`;$('winS').textContent='Gipfel erreicht – Edelweiß gepflückt 🌼';setTimeout(()=>$('winM').style.display='grid',700);confetti();$('winXp').textContent='';awardGame(i)}
 
 /* ---------- Start-Dialog ---------- */
 let selN=4;
-function renderPls(){$('pls').innerHTML=DEFN.map((d,j)=>`<div class="pl ${j<selN?'':'off'}"><i style="background:${COLS[j]}">${LET[j]}</i><input id="n${j}" value="${esc(S.names[j]||d)}" maxlength="14" aria-label="Name Spieler ${LET[j]}" ${j<selN?'':'disabled'}></div>`).join('')}
-$('cnt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selN=+b.dataset.n;[...$('cnt').children].forEach(x=>x.classList.toggle('sel',x===b));const keep=DEFN.map((d,j)=>$('n'+j)?$('n'+j).value:d);S.names=keep;renderPls()});
-function openStart(){selN=S.n||4;[...$('cnt').children].forEach(x=>x.classList.toggle('sel',+x.dataset.n===selN));$('exact').checked=!!S.exact;renderPls();showPanel('local');$('startM').style.display='grid'}
-$('go').addEventListener('click',()=>{tone(660,.1);S={started:true,n:selN,names:DEFN.map((d,j)=>($('n'+j).value.trim()||d)),pos:[0,0,0,0],turn:0,exact:$('exact').checked,winner:-1,gone:[false,false,false,false]};online=false;
-  $('startM').style.display='none';$('winM').style.display='none';$('hud').style.display='block';placeAll();ui();overview();msg(`${esc(S.names[0])} fängt an. Viel Glück am Berg!`)});
+const BOTN=['','Murmeltier Max','Steinbock Sepp','Bergziege Berta'];let selBots=[false,true,true,true];
+function curNames(){return DEFN.map((d,j)=>$('n'+j)?$('n'+j).value:d)}
+function renderPls(names){names=names||S.names;$('pls').innerHTML=DEFN.map((d,j)=>`<div class="pl ${j<selN?'':'off'}"><i style="background:${COLS[j]}">${LET[j]}</i><input id="n${j}" value="${esc(names[j]||d)}" maxlength="14" aria-label="Name Spieler ${LET[j]}" ${j<selN?'':'disabled'}>${j?`<button class="bt ${selBots[j]?'bot':''}" data-b="${j}" ${j<selN?'':'disabled'}>${selBots[j]?'🤖 Bot':'🙂 Mensch'}</button>`:''}</div>`).join('')}
+$('pls').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const j=+b.dataset.b,nm=curNames();selBots[j]=!selBots[j];
+  if(selBots[j]&&(nm[j]===DEFN[j]||!nm[j]))nm[j]=BOTN[j];else if(!selBots[j]&&nm[j]===BOTN[j])nm[j]=DEFN[j];renderPls(nm)});
+$('cnt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selN=+b.dataset.n;[...$('cnt').children].forEach(x=>x.classList.toggle('sel',x===b));renderPls(curNames())});
+function openStart(){selN=S.n||4;[...$('cnt').children].forEach(x=>x.classList.toggle('sel',+x.dataset.n===selN));selBots=S.bots?S.bots.slice():[false,true,true,true];const nm=S.names.slice();if(profile)nm[0]=profile.username;selBots.forEach((b,j)=>{if(b&&nm[j]===DEFN[j])nm[j]=BOTN[j]});renderPls(nm);showPanel('local');$('startM').style.display='grid'}
+function startLocal(n,names,bots){tone(660,.1);winDone=false;S={started:true,n,names,pos:[0,0,0,0],turn:0,winner:-1,gone:[false,false,false,false],bots:bots.slice()};online=false;
+  $('startM').style.display='none';$('winM').style.display='none';$('hud').style.display='block';placeAll();ui();overview();msg(`${esc(S.names[0])} fängt an. Viel Glück am Berg!`)}
+$('go').addEventListener('click',()=>startLocal(selN,DEFN.map((d,j)=>($('n'+j).value.trim()||(selBots[j]&&j?BOTN[j]:d))),selBots));
+$('quick').addEventListener('click',()=>startLocal(4,[(profile&&profile.username)||($('n0').value.trim()||'Du'),BOTN[1],BOTN[2],BOTN[3]],[false,true,true,true]));
+let botT=0;function botGo(){clearTimeout(botT);if(!online&&S.started&&S.winner<0&&S.bots&&S.bots[S.turn])botT=setTimeout(()=>turn(true),900+Math.random()*500)}
 $('again').addEventListener('click',()=>{$('winM').style.display='none';if(online){showPanel('lobby');$('startM').style.display='grid';renderLobby()}else openStart()});
 $('newg').addEventListener('click',()=>{if(online)leaveRoom();openStart()});
 
@@ -376,6 +419,7 @@ let sb=null,ch=null,room='',isHost=false,online=false,mySeat=-1,lobby=[],joinTim
 const store={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
 const me={id:store.get('ar_id')||(Math.random().toString(36).slice(2)+Date.now().toString(36)),name:''};store.set('ar_id',me.id);
 try{$('oname').value=localStorage.getItem('ar_name')||''}catch(e){}
+if(!sb&&window.supabase)sb=supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});
 function showPanel(p){$('pLocal').hidden=p!=='local';$('pOnline').hidden=p!=='online';$('pLobby').hidden=p!=='lobby';
   $('tLocal').classList.toggle('sel',p==='local');$('tOnline').classList.toggle('sel',p!=='local');$('tLocal').disabled=$('tOnline').disabled=p==='lobby'}
 $('tLocal').addEventListener('click',()=>showPanel('local'));
@@ -420,10 +464,10 @@ function renderLobby(){
   $('lStart').textContent=lobby.length<2?'Warte auf Mitspieler …':`Spiel starten (${Math.min(4,lobby.length)} Spieler)`;
 }
 $('lStart').addEventListener('click',()=>{const seats=lobby.slice(0,4);if(seats.length<2)return;
-  const s={started:true,n:seats.length,names:seats.map(p=>p.name).concat(DEFN).slice(0,4),pos:[0,0,0,0],turn:0,exact:$('lExact').checked,winner:-1,ids:seats.map(p=>p.id),gone:[false,false,false,false]};
+  const s={started:true,n:seats.length,names:seats.map(p=>p.name).concat(DEFN).slice(0,4),pos:[0,0,0,0],turn:0,winner:-1,ids:seats.map(p=>p.id),gone:[false,false,false,false]};
   send('start',s);startOnline(s)});
 function startOnline(s){
-  S=s;online=true;mySeat=S.ids.indexOf(me.id);queue=Promise.resolve();busy=false;tw.length=0;
+  S=s;online=true;winDone=false;mySeat=S.ids.indexOf(me.id);queue=Promise.resolve();busy=false;tw.length=0;
   $('startM').style.display='none';$('winM').style.display='none';$('hud').style.display='block';placeAll();ui();overview();
   follow=true;$('follow').setAttribute('aria-pressed',true);focus=pawns[S.turn].position;
   msg(mySeat===S.turn?'Du fängst an – würfle!':`${esc(S.names[S.turn])} fängt an.`);
@@ -435,6 +479,51 @@ function applyState(s){
     if(S.winner>=0&&$('winM').style.display!=='grid')win(S.winner)});
 }
 addEventListener('pagehide',()=>{if(ch&&isHost)send('hostleft',{})});
+/* ---------- Konto & XP ---------- */
+let profile=null,authMode='in';
+const TITLES=[[1,'Wanderer'],[3,'Bergsteiger'],[5,'Kletterprofi'],[8,'Gipfelstürmer'],[12,'Alpenkönig'],[18,'Edelweiß-Legende']];
+function lvl(x){let l=1,req=100,acc=0;while(x>=acc+req){acc+=req;l++;req=Math.round(req*1.25)}return{l,into:x-acc,req}}
+const title=l=>TITLES.filter(t=>l>=t[0]).pop()[1];
+function guestXp(){try{return JSON.parse(localStorage.getItem('ar_guest')||'{"xp":0,"wins":0,"games":0}')}catch(e){return{xp:0,wins:0,games:0}}}
+function setGuest(g){try{localStorage.setItem('ar_guest',JSON.stringify(g))}catch(e){}}
+const cur=()=>profile||guestXp();
+function renderAcct(){const c=cur(),L=lvl(c.xp),pct=(L.into/L.req*100)+'%';
+  $('aName').textContent=profile?profile.username:'Anmelden';$('aLv').textContent='Lvl '+L.l;$('aBar').style.width=pct;
+  $('aOut').hidden=!!profile;$('aIn').hidden=!profile;
+  if(profile){$('pName').textContent=profile.username;$('pTitle').textContent=title(L.l);$('pLv').textContent=L.l;$('pXp').textContent=c.xp;$('pWins').textContent=c.wins;$('pGames').textContent=c.games;$('pBar').style.width=pct;$('pNext').textContent=`Noch ${L.req-L.into} XP bis Level ${L.l+1}`}}
+async function loadProfile(uid){const {data}=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();profile=data||null;renderAcct();if(profile&&!$('oname').value)$('oname').value=profile.username}
+async function loadBoard(){if(!sb)return;const {data,error}=await sb.from('profiles').select('id,username,xp,wins').order('xp',{ascending:false}).limit(10);
+  $('board').innerHTML=error?'<li>Konnte nicht laden.</li>':data.length?data.map(r=>`<li class="${profile&&r.id===profile.id?'me':''}">${esc(r.username)} – Lvl ${lvl(r.xp).l} · ${r.xp} XP · ${r.wins} Siege</li>`).join(''):'<li>Noch niemand – sei der Erste!</li>'}
+function initAuth(){renderAcct();if(!sb)return;
+  sb.auth.getSession().then(({data})=>{if(data.session)loadProfile(data.session.user.id)});
+  sb.auth.onAuthStateChange((ev,session)=>{if(session)setTimeout(()=>loadProfile(session.user.id),0);else{profile=null;renderAcct()}})}
+$('acct').addEventListener('click',()=>{$('authM').style.display='grid';$('aErr').textContent='';loadBoard();renderAcct()});
+$('aClose').addEventListener('click',()=>$('authM').style.display='none');
+function setMode(m){authMode=m;$('aTIn').classList.toggle('sel',m==='in');$('aTUp').classList.toggle('sel',m==='up');$('aUserW').hidden=m==='in';$('aSubmit').textContent=m==='in'?'Anmelden':'Konto erstellen';$('aPw').autocomplete=m==='in'?'current-password':'new-password'}
+$('aTIn').addEventListener('click',()=>setMode('in'));$('aTUp').addEventListener('click',()=>setMode('up'));
+const deErr=m=>/Invalid login/i.test(m)?'E-Mail oder Passwort falsch.':/not confirmed/i.test(m)?'Bitte bestätige zuerst deine E-Mail.':/already registered/i.test(m)?'Diese E-Mail hat schon ein Konto – melde dich an.':/rate limit/i.test(m)?'Zu viele Versuche – warte kurz.':/at least 6/i.test(m)?'Passwort: mindestens 6 Zeichen.':m;
+$('aForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb){$('aErr').textContent='Keine Verbindung zum Server.';return}
+  const email=$('aMail').value.trim(),password=$('aPw').value;$('aErr').textContent='Moment …';
+  if(authMode==='up'){const username=$('aUser').value.trim();if(username.length<2){$('aErr').textContent='Spielername: mindestens 2 Zeichen.';return}
+    const {data,error}=await sb.auth.signUp({email,password,options:{data:{username},emailRedirectTo:location.origin+location.pathname}});
+    if(error){$('aErr').textContent=deErr(error.message);return}
+    $('aErr').textContent=data.session?'':'Fast geschafft! Klick auf den Link in deiner E-Mail und melde dich dann hier an.';$('aPw').value='';setMode('in')}
+  else{const {error}=await sb.auth.signInWithPassword({email,password});if(error){$('aErr').textContent=deErr(error.message);return}$('aErr').textContent='';$('aPw').value=''}
+  loadBoard()});
+$('aOutBtn').addEventListener('click',()=>sb.auth.signOut());
+async function awardGame(w){
+  let seat,opp,bots;
+  if(online){seat=mySeat;if(seat<0)return;opp=S.n-1;bots=false}
+  else{seat=0;opp=S.n-1;bots=!!S.bots&&S.bots.slice(1,S.n).every(Boolean)}
+  const won=w===seat,before=lvl(cur().xp).l;
+  let gain=won?60+20*Math.min(3,opp):15;if(bots)gain=Math.floor(gain/2);
+  if(profile&&sb){const {data,error}=await sb.rpc('award_xp',{p_won:won,p_opponents:opp,p_bots:bots});if(!error&&data){gain=data.xp-profile.xp;profile=data}else gain=0}
+  else{const g=guestXp();g.xp+=gain;g.games++;if(won)g.wins++;setGuest(g)}
+  renderAcct();const after=lvl(cur().xp).l;
+  $('winXp').textContent=(gain>0?`+${gain} XP`:'')+(after>before?` · Level ${after}! 🎉`:'');
+  if(!profile)$('winXp').textContent+=' – melde dich an, um sie zu speichern';
+  if(after>before){tone(880,.15);setTimeout(()=>tone(1175,.3),150)}
+}
 const hm=location.hash.match(/^#raum-([A-Z0-9]{4})$/i);
 $('roll').addEventListener('click',turn);
 addEventListener('keydown',e=>{if(e.code==='Space'&&$('startM').style.display!=='grid'&&e.target.tagName!=='INPUT'){e.preventDefault();turn()}});
@@ -473,7 +562,8 @@ function start(d){
   if(d&&d.started){S=d;$('hud').style.display='block';placeAll();ui();msg(S.winner>=0?`${esc(S.names[S.winner])} hat gewonnen!`:`Weiter geht's – ${esc(S.names[S.turn])} ist dran.`);follow=true}
   else{placeAll();pawns.forEach((p,i)=>p.visible=true);openStart();if(hm){showPanel('online');$('ocode').value=hm[1].toUpperCase();$('oErr').textContent='Gib deinen Namen ein und tippe auf Beitreten.'}}
   overview();cam.position.copy(camGoal.pos).add(new THREE.Vector3(6,6,8));
-  if(d&&d.started){follow=true;$('follow').setAttribute('aria-pressed',true);focus=pawns[S.turn].position}
+  if(d&&d.started){follow=true;$('follow').setAttribute('aria-pressed',true);focus=pawns[S.turn].position;botGo()}
+  initAuth();
 }
 Promise.race([Promise.all([document.fonts.load('240px "Gochi Hand"'),document.fonts.load('40px "Patrick Hand"')]),wait(2500)]).then(()=>{
   build();resize();$('load').remove();
