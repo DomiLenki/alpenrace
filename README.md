@@ -11,3 +11,7 @@ Einfach `index.html` im Browser öffnen – keine Installation, kein Build.
 
 ## Veröffentlichen mit Vercel
 Repository in Vercel importieren → Framework Preset „Other“ → Deploy. Fertig.
+
+## Online mit Freunden
+Im Startmenü „Online mit Freunden“ wählen → Raum erstellen → den 4-stelligen Code oder Einladungslink an Freunde schicken.
+Läuft über Supabase Realtime (Broadcast + Presence), keine Datenbank-Tabellen nötig.
