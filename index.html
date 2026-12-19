@@ -459,7 +459,7 @@ function onPresence(){
 function checkGone(){if(!busy&&S.started&&S.winner<0&&S.gone[S.turn]&&S.gone.some(g=>!g)){nextTurn();ui();send('state',S);msg('Ein Spieler ist offline – er wird übersprungen.')}}
 function renderLobby(){
   $('lList').innerHTML=lobby.slice(0,4).map((p,j)=>`<div><i style="background:${COLS[j]}"></i>${esc(p.name)}${p.host?' (Host)':''}${p.id===me.id?' – du':''}</div>`).join('')+(lobby.length>4?`<div>+${lobby.length-4} schauen zu</div>`:'');
-  $('lStart').hidden=$('lExW').hidden=!isHost;
+  $('lStart').hidden=!isHost;
   $('lStart').disabled=lobby.length<2;
   $('lStart').textContent=lobby.length<2?'Warte auf Mitspieler …':`Spiel starten (${Math.min(4,lobby.length)} Spieler)`;
 }
